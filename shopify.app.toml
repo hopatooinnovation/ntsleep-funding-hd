@@ -1,0 +1,63 @@
+# NTSleep Funding Platform — Shopify app configuration
+# Register the app in Shopify Partners, then paste the client_id below.
+
+name = "NTSleep Funding Platform"
+client_id = ""
+application_url = "https://localhost"
+embedded = true
+
+[build]
+include_config_on_deploy = true
+
+[access_scopes]
+# Minimum scopes the Receivables Dashboard + POS funding workflow need.
+# Confirm with Partners before publishing; add compliance topics for public distribution.
+scopes = "read_orders,write_orders,read_products,read_customers,write_customers,read_locations,read_payment_terms,read_shipping,read_inventory"
+
+[auth]
+redirect_urls = [
+  "https://localhost/auth/callback",
+  "https://localhost/auth/shopify/callback",
+  "https://localhost/api/auth/callback",
+]
+
+[webhooks]
+api_version = "2024-10"
+
+  # Shopify app lifecycle (required)
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/uninstalled"
+  topics = ["app/uninstalled"]
+
+  [[webhooks.subscriptions]]
+  topics = ["app/scopes_update"]
+  uri = "/webhooks/app/scopes_update"
+
+  # NTSleep funding receivables — the ones that actually matter
+  [[webhooks.subscriptions]]
+  topics = ["orders/paid"]
+  uri = "/webhooks/orders/paid"
+
+  [[webhooks.subscriptions]]
+  topics = ["orders/updated"]
+  uri = "/webhooks/orders/updated"
+
+  [[webhooks.subscriptions]]
+  topics = ["refunds/create"]
+  uri = "/webhooks/refunds/create"
+
+  # Mandatory compliance topics (uncomment before public distribution)
+  # [[webhooks.subscriptions]]
+  # uri = "/webhooks/customers/data_request"
+  # compliance_topics = ["customers/data_request"]
+
+  # [[webhooks.subscriptions]]
+  # uri = "/webhooks/customers/redact"
+  # compliance_topics = ["customers/redact"]
+
+  # [[webhooks.subscriptions]]
+  # uri = "/webhooks/shop/redact"
+  # compliance_topics = ["shop/redact"]
+
+[pos]
+embedded = true

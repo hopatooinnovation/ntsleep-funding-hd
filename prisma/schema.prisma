@@ -1,0 +1,325 @@
+// NTSleep — Shopify Session + Funding receivables schema
+// Postgres (Canadian region: Neon ca-central-1 or Vercel Postgres Toronto).
+// All PII-adjacent fields column-encrypted at the app layer via lib/encryption.ts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// -------------------------------------------------------------------
+// Shopify session storage (required by @shopify/shopify-app-remix)
+// -------------------------------------------------------------------
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+
+  @@index([shop])
+}
+
+// -------------------------------------------------------------------
+// Shop installation record
+// -------------------------------------------------------------------
+
+model Shop {
+  id                 String   @id @default(cuid())
+  shopifyDomain      String   @unique      // "cpap-corner.myshopify.com"
+  name               String
+  installedAt        DateTime @default(now())
+  active             Boolean  @default(true)
+
+  staffUsers         StaffUser[]
+  fundingRules       FundingRule[]
+  submissions        FundingSubmission[]
+  auditLogs          AuditLog[]
+  reportRuns         ReportRun[]
+  featureFlags       FeatureFlag[]
+  connectors         Connector[]
+
+  @@index([shopifyDomain])
+}
+
+enum Role {
+  FINANCE
+  MANAGER
+  READ_ONLY
+}
+
+model StaffUser {
+  id              String   @id @default(cuid())
+  shopId          String
+  shop            Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopifyStaffId  String                   // Shopify's staff member id
+  name            String
+  email           String?
+  role            Role     @default(READ_ONLY)
+  locationIds     String[] @default([])    // manager can be scoped to locations
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  statusEvents    FundingStatusEvent[]
+  auditLogs       AuditLog[]
+
+  @@unique([shopId, shopifyStaffId])
+  @@index([shopId])
+}
+
+// -------------------------------------------------------------------
+// Funding Rules Engine
+// -------------------------------------------------------------------
+
+enum Program {
+  ADP
+  ODSP
+  ONTARIO_WORKS
+  PRIVATE_INSURANCE
+  OTHER
+}
+
+enum CalcKind {
+  PERCENTAGE
+  FIXED_PER_UNIT
+  TIERED
+}
+
+model FundingRule {
+  id                   String    @id @default(cuid())
+  shopId               String
+  shop                 Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  externalId           String                      // "rule_adp_cpap_v3"
+  version              Int       @default(1)
+  active               Boolean   @default(true)
+
+  program              Program
+  name                 String
+  priority             Int       @default(100)
+  effectiveFrom        DateTime  @default(now())
+  effectiveTo          DateTime?
+
+  scope                Json                        // { product_type?, tags_any?, tags_none?, vendors?, sku_prefixes?, collection_ids? }
+
+  calcKind             CalcKind
+  calcPercentage       Decimal?  @db.Decimal(6, 3)
+  calcFixedPerUnit     Decimal?  @db.Decimal(12, 2)
+  calcTiered           Json?
+
+  maxPerUnit           Decimal?  @db.Decimal(12, 2)
+  maxPerOrder          Decimal?  @db.Decimal(12, 2)
+  maxPerClientPerYear  Decimal?  @db.Decimal(12, 2)
+
+  requiresApprovalNum  Boolean   @default(true)
+  requiresClientNum    Boolean   @default(true)
+  requiresCaseWorker   Boolean   @default(false)
+  requiresNotes        Boolean   @default(false)
+
+  explanationTemplate  String
+
+  createdBy            String
+  createdAt            DateTime  @default(now())
+
+  submissions          FundingSubmission[]
+
+  @@unique([shopId, externalId, version])
+  @@index([shopId, program, active])
+  @@index([shopId, effectiveFrom, effectiveTo])
+}
+
+// -------------------------------------------------------------------
+// Funding Submissions (receivables)
+// -------------------------------------------------------------------
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  APPROVED
+  COLLECTED
+  REJECTED
+  WRITTEN_OFF
+}
+
+model FundingSubmission {
+  id                String   @id @default(cuid())
+  shopId            String
+  shop              Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  shopifyOrderId    String
+  shopifyOrderName  String
+  orderCreatedAt    DateTime
+  orderTotal        Decimal  @db.Decimal(12, 2)
+  locationId        String?
+  posTerminal       String?
+
+  customerShopifyId String?
+  customerName      String?
+  customerEmail     String?                       // encrypted
+  customerPhone     String?                       // encrypted
+
+  program           Program
+  fundingAmount     Decimal  @db.Decimal(12, 2)
+  percentage        Decimal  @db.Decimal(6, 3)
+  approvalNumber    String                        // encrypted
+  clientNumber      String                        // encrypted
+  caseWorker        String?
+  notes             String?
+  lineBreakdown     Json?
+
+  ruleId            String?
+  rule              FundingRule? @relation(fields: [ruleId], references: [id])
+  offlineCalc       Boolean  @default(false)
+
+  createdByStaffId  String?
+  createdAt         DateTime @default(now())
+
+  status            SubmissionStatus @default(PENDING)
+  submittedAt       DateTime?
+  approvedAt        DateTime?
+  collectedAt       DateTime?
+  collectedAmount   Decimal? @db.Decimal(12, 2)
+  rejectedAt        DateTime?
+  writtenOffAt      DateTime?
+  writeOffReason    String?
+
+  refundedAmount    Decimal  @db.Decimal(12, 2) @default(0)
+
+  issueFlags        String[] @default([])
+
+  statusEvents      FundingStatusEvent[]
+
+  deletedAt         DateTime?
+
+  @@unique([shopId, shopifyOrderId])
+  @@index([shopId, status])
+  @@index([shopId, program, status])
+  @@index([shopId, createdAt])
+  @@index([shopId, collectedAt])
+}
+
+model FundingStatusEvent {
+  id            String   @id @default(cuid())
+  submissionId  String
+  submission    FundingSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  fromStatus    SubmissionStatus?
+  toStatus      SubmissionStatus
+  amount        Decimal? @db.Decimal(12, 2)
+  reason        String?
+  actorStaffId  String?
+  actor         StaffUser? @relation(fields: [actorStaffId], references: [id])
+  createdAt     DateTime @default(now())
+
+  @@index([submissionId, createdAt])
+}
+
+// -------------------------------------------------------------------
+// Audit log (append-only)
+// -------------------------------------------------------------------
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  shopId        String
+  shop          Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  actorStaffId  String?
+  actor         StaffUser? @relation(fields: [actorStaffId], references: [id])
+  entityType    String
+  entityId      String
+  action        String
+  before        Json?
+  after         Json?
+  reason        String?
+  ipHash        String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  @@index([shopId, entityType, entityId])
+  @@index([shopId, createdAt])
+}
+
+// -------------------------------------------------------------------
+// Reports
+// -------------------------------------------------------------------
+
+enum ReportKind {
+  FUNDING_BY_PROGRAM
+  FUNDING_BY_DATE
+  OUTSTANDING_RECEIVABLES
+  GOVERNMENT_PROGRAM_CLAIMS
+  AUDIT_LOG
+}
+
+model ReportRun {
+  id            String   @id @default(cuid())
+  shopId        String
+  shop          Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  kind          ReportKind
+  params        Json
+  fileUrl       String?
+  rowCount      Int?
+  requestedBy   String?
+  requestedAt   DateTime @default(now())
+  completedAt   DateTime?
+  errorMessage  String?
+
+  @@index([shopId, kind, requestedAt])
+}
+
+// -------------------------------------------------------------------
+// Feature flags + integrations
+// -------------------------------------------------------------------
+
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  key         String
+  enabled     Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([shopId, key])
+}
+
+enum ConnectorKind {
+  QBO
+  XERO
+  HUBSPOT
+  KLAVIYO
+  MICROSOFT_365
+  GA4
+  META_ADS
+  GOOGLE_ADS
+}
+
+model Connector {
+  id           String   @id @default(cuid())
+  shopId       String
+  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  kind         ConnectorKind
+  enabled      Boolean  @default(false)
+  config       Json
+  lastSyncAt   DateTime?
+  lastError    String?
+
+  @@unique([shopId, kind])
+}
