@@ -1,0 +1,7 @@
+{
+  "name": "NTSleep Funding",
+  "tile_heading": "Funding",
+  "tile_subheading_total": "Total: ${{total}}",
+  "tile_subheading_empty": "Add items first",
+  "modal_heading": "Funding"
+}

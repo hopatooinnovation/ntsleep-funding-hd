@@ -1,0 +1,7 @@
+{
+  "name": "Financement NTSleep",
+  "tile_heading": "Financement",
+  "tile_subheading_total": "Total : {{total}} $",
+  "tile_subheading_empty": "Ajoutez d'abord des articles",
+  "modal_heading": "Financement"
+}
