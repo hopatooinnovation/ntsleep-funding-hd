@@ -21,18 +21,32 @@
  */
 
 import { json } from "@remix-run/node";
-import type { ActionFunctionArgs } from "@remix-run/node";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 
 import prisma from "../db.server";
 import { calcFunding, type CalcInput, type LineItem } from "../lib/rules-engine";
 import { verifyPosSessionToken, PosAuthError } from "../lib/pos-auth.server";
 import type { Program } from "@prisma/client";
 
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Max-Age": "86400",
+};
+
+function corsJson(data: unknown, init?: ResponseInit) {
+  return json(data, { ...init, headers: { ...CORS_HEADERS, ...(init?.headers ?? {}) } });
+}
+
 const VALID_PROGRAMS: Program[] = ["ADP", "ODSP", "ONTARIO_WORKS", "PRIVATE_INSURANCE", "OTHER"];
 
 export async function action({ request }: ActionFunctionArgs) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
   if (request.method !== "POST") {
-    return json({ error: "Method not allowed" }, { status: 405 });
+    return corsJson({ error: "Method not allowed" }, { status: 405 });
   }
 
   // 1. Verify the POS session token. In dev with ALLOW_UNAUTH_POS_CALC=true
@@ -43,7 +57,7 @@ export async function action({ request }: ActionFunctionArgs) {
     authResult = await verifyPosSessionToken(request);
   } catch (e) {
     if (e instanceof PosAuthError) {
-      return json({ error: e.message }, { status: e.status });
+      return corsJson({ error: e.message }, { status: e.status });
     }
     throw e;
   }
@@ -53,12 +67,12 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     body = await request.json();
   } catch {
-    return json({ error: "Invalid JSON body" }, { status: 400 });
+    return corsJson({ error: "Invalid JSON body" }, { status: 400 });
   }
 
   const parsed = parseBody(body);
   if ("error" in parsed) {
-    return json({ error: parsed.error }, { status: 400 });
+    return corsJson({ error: parsed.error }, { status: 400 });
   }
   const { program, line_items } = parsed;
 
@@ -66,7 +80,7 @@ export async function action({ request }: ActionFunctionArgs) {
   //    auth returned null (dev bypass).
   const shopDomain = authResult?.shopDomain ?? parsed.shop_domain;
   if (!shopDomain) {
-    return json(
+    return corsJson(
       { error: "shop_domain required when no POS session token is present" },
       { status: 400 },
     );
@@ -78,7 +92,7 @@ export async function action({ request }: ActionFunctionArgs) {
     select: { id: true, shopifyDomain: true, active: true },
   });
   if (!shop || !shop.active) {
-    return json({ error: `Unknown or inactive shop: ${shopDomain}` }, { status: 404 });
+    return corsJson({ error: `Unknown or inactive shop: ${shopDomain}` }, { status: 404 });
   }
 
   const rules = await prisma.fundingRule.findMany({
@@ -88,7 +102,15 @@ export async function action({ request }: ActionFunctionArgs) {
   const input: CalcInput = { program, line_items };
   const result = calcFunding(input, rules);
 
-  return json(result);
+  return corsJson(result);
+}
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  // Also answer OPTIONS/GET with CORS so preflight doesn't 405.
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  return corsJson({ error: "POST required" }, { status: 405 });
 }
 
 // ────────────────── input validation ──────────────────
@@ -147,5 +169,3 @@ function parseBody(
   return { shop_domain, program, line_items };
 }
 
-// Allow Remix to treat this as an API-only route (no default export component).
-export const loader = () => json({ error: "POST required" }, { status: 405 });

@@ -1,0 +1,5 @@
+{
+  "installCommand": "npm install --legacy-peer-deps",
+  "buildCommand": "npx prisma generate && npm run build",
+  "framework": "remix"
+}

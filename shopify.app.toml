@@ -1,63 +1,31 @@
-# NTSleep Funding Platform — Shopify app configuration
-# Register the app in Shopify Partners, then paste the client_id below.
+# Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
-name = "NTSleep Funding Platform"
-client_id = ""
-application_url = "https://localhost"
+client_id = "16771367d66943c9b056d261eda588ad"
+application_url = "https://ntsleep-funding-platform.vercel.app"
 embedded = true
+name = "NTSleep Funding Platform"
 
-[build]
-include_config_on_deploy = true
+[webhooks]
+api_version = "2027-01"
+
+# Mirror funding cart attributes → order metafields so funding_programs
+# shows up natively in Orders list and Analytics filters.
+[[webhooks.subscriptions]]
+topics = [ "orders/paid" ]
+uri = "/webhooks/orders/paid"
 
 [access_scopes]
-# Minimum scopes the Receivables Dashboard + POS funding workflow need.
-# Confirm with Partners before publishing; add compliance topics for public distribution.
-scopes = "read_orders,write_orders,read_products,read_customers,write_customers,read_locations,read_payment_terms,read_shipping,read_inventory"
+# Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
+scopes = "read_customers,read_inventory,read_locations,read_orders,read_payment_terms,read_products,read_publications,read_shipping,write_customers,write_inventory,write_orders,write_products,write_publications"
 
 [auth]
 redirect_urls = [
-  "https://localhost/auth/callback",
-  "https://localhost/auth/shopify/callback",
-  "https://localhost/api/auth/callback",
+  "https://ntsleep-funding-platform.vercel.app/auth/callback",
+  "https://ntsleep-funding-platform.vercel.app/auth/shopify/callback",
+  "https://ntsleep-funding-platform.vercel.app/api/auth/callback",
 ]
 
-[webhooks]
-api_version = "2024-10"
-
-  # Shopify app lifecycle (required)
-  [[webhooks.subscriptions]]
-  uri = "/webhooks/app/uninstalled"
-  topics = ["app/uninstalled"]
-
-  [[webhooks.subscriptions]]
-  topics = ["app/scopes_update"]
-  uri = "/webhooks/app/scopes_update"
-
-  # NTSleep funding receivables — the ones that actually matter
-  [[webhooks.subscriptions]]
-  topics = ["orders/paid"]
-  uri = "/webhooks/orders/paid"
-
-  [[webhooks.subscriptions]]
-  topics = ["orders/updated"]
-  uri = "/webhooks/orders/updated"
-
-  [[webhooks.subscriptions]]
-  topics = ["refunds/create"]
-  uri = "/webhooks/refunds/create"
-
-  # Mandatory compliance topics (uncomment before public distribution)
-  # [[webhooks.subscriptions]]
-  # uri = "/webhooks/customers/data_request"
-  # compliance_topics = ["customers/data_request"]
-
-  # [[webhooks.subscriptions]]
-  # uri = "/webhooks/customers/redact"
-  # compliance_topics = ["customers/redact"]
-
-  # [[webhooks.subscriptions]]
-  # uri = "/webhooks/shop/redact"
-  # compliance_topics = ["shop/redact"]
-
-[pos]
-embedded = true
+[build]
+# Pinned to the Vercel production URL — do NOT auto-rewrite during `shopify app dev`.
+# Dev changes still work via the Dev Console preview; the released install stays on Vercel.
+automatically_update_urls_on_dev = false
