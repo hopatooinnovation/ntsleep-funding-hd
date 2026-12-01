@@ -25,6 +25,9 @@ export default function App() {
           Home
         </Link>
         <Link to="/app/funding-report">Funding report</Link>
+        <Link to="/app/orders">Orders</Link>
+        <Link to="/app/install-metafields">Install metafields</Link>
+        <Link to="/app/seed-test-products">Seed test products</Link>
       </NavMenu>
       <Outlet />
     </AppProvider>

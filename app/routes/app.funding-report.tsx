@@ -142,10 +142,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
     for (const o of page.nodes) {
       const attrs = Object.fromEntries((o.customAttributes || []).map((a: any) => [a.key, a.value]));
-      const fundingTotal = Number(attrs.funding_total || 0);
+      const pick = (k: string) => attrs[`_${k}`] ?? attrs[k];
+      const fundingTotal = Number(pick("funding_total") || 0);
       if (!fundingTotal) continue; // skip orders with no funding applied
 
-      const sources = parseSources(attrs.funding_sources_json);
+      const sources = parseSources(pick("funding_sources_json"));
       const programs = Array.from(new Set(sources.map((s) => s.sourceLabel || s.sourceKey)));
       const gross = Number(o.subtotalPriceSet?.shopMoney?.amount || 0);
       const patient = Math.max(0, gross - fundingTotal);
