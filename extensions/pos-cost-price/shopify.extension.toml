@@ -1,0 +1,16 @@
+api_version = "2026-10"
+
+[[extensions]]
+type = "ui_extension"
+name = "t:name"
+handle = "pos-cost-price"
+uid = "c59641b9-5b87-ba38-d019-32395a7bdc59453d5aca"
+description = "Reprice the POS cart at vendor cost"
+
+[[extensions.targeting]]
+module = "./src/Tile.jsx"
+target = "pos.home.tile.render"
+
+[[extensions.targeting]]
+module = "./src/Modal.jsx"
+target = "pos.home.modal.render"

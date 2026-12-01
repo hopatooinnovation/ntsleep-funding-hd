@@ -1,13 +1,13 @@
-// NTSleep — Funding tile (v21)
+// NTSleep — Funding tile (v22)
 //
-// Reactive to cart state so staff can't miss the funding step:
-//   • Cart empty          → neutral, disabled, "Add items first"
-//   • Items + no funding  → accent + badge + "⚠ APPLY FUNDING"  (the nag)
-//   • Funding applied     → neutral + "✓ Funding Applied — $X funded"
+// Always tappable. Reactive to cart state so the tile visually screams
+// when funding hasn't been applied yet:
+//   • Cart empty          → "Apply Funding — No items in cart"
+//   • Items + no funding  → accent + badge "⚠ APPLY FUNDING"
+//   • Funding applied     → "✓ Funding Applied — $X funded • $Y copay"
 //
-// Tap always opens the Funding modal; when the tile is red it's begging
-// for a tap, when green it's a reassuring status indicator the staff can
-// still open to edit.
+// Tap always opens the Funding modal (same behavior as before — never
+// disabled, since staff may want to open the wizard to review or edit).
 import "@shopify/ui-extensions/preact";
 import { render } from "preact";
 import { useState, useEffect } from "preact/hooks";
@@ -17,7 +17,7 @@ export default async () => {
 };
 
 function Tile() {
-  const { i18n, cart, action } = shopify;
+  const { cart, action } = shopify;
   const [snapshot, setSnapshot] = useState(null);
 
   useEffect(() => {
@@ -39,40 +39,42 @@ function Tile() {
   );
   const itemCount = Array.isArray(snapshot?.lineItems) ? snapshot.lineItems.length : 0;
   const props = snapshot?.properties || {};
-  const fundingTotal = Number(props.funding_total || 0);
-  const fundingPrograms = String(props.funding_programs || "").trim();
+  const fundingTotal = Number(props._funding_total ?? props.funding_total ?? 0);
+  const fundingPrograms = String(props._funding_programs ?? props.funding_programs ?? "").trim();
   const hasFunding = fundingTotal > 0;
   const copay = Math.max(0, subtotal - fundingTotal);
 
-  // ─── derive display state ───
-  let heading, subheading, tone, disabled = false, badge;
+  // Always tappable — the wizard knows how to handle an empty cart.
+  const onClick = () => action.presentModal();
 
   if (itemCount === 0) {
-    heading = "Apply Funding";
-    subheading = "No items in cart";
-    tone = "neutral";
-    disabled = true;
-  } else if (!hasFunding) {
-    // The nag: cart has items, no funding applied yet.
-    heading = "⚠ APPLY FUNDING";
-    subheading = `Cart $${subtotal.toFixed(2)} — tap to apply`;
-    tone = "accent";
-    badge = itemCount;
-  } else {
-    heading = "✓ Funding Applied";
-    const programs = fundingPrograms ? ` • ${fundingPrograms}` : "";
-    subheading = `$${fundingTotal.toFixed(2)} funded • $${copay.toFixed(2)} copay${programs}`;
-    tone = "neutral";
+    return (
+      <s-tile
+        heading="Apply Funding"
+        subheading="No items in cart"
+        onClick={onClick}
+      />
+    );
   }
 
-  const tileProps = {
-    heading,
-    subheading,
-    tone,
-    disabled,
-    onClick: () => action.presentModal(),
-  };
-  if (typeof badge === "number") tileProps.itemCount = badge;
+  if (!hasFunding) {
+    return (
+      <s-tile
+        heading="⚠ APPLY FUNDING"
+        subheading={`Cart $${subtotal.toFixed(2)} — tap to apply`}
+        tone="accent"
+        itemCount={itemCount}
+        onClick={onClick}
+      />
+    );
+  }
 
-  return <s-tile {...tileProps} />;
+  const programs = fundingPrograms ? ` • ${fundingPrograms}` : "";
+  return (
+    <s-tile
+      heading="✓ Funding Applied"
+      subheading={`$${fundingTotal.toFixed(2)} funded • $${copay.toFixed(2)} copay${programs}`}
+      onClick={onClick}
+    />
+  );
 }

@@ -10,13 +10,17 @@ api_version = "2027-01"
 
 # Mirror funding cart attributes → order metafields so funding_programs
 # shows up natively in Orders list and Analytics filters.
+# orders/create fires at sale time so the admin + custom invoice see
+# funding immediately, before payment is collected (matters for
+# invoice-then-pay flows). orders/paid still fires too — the handler
+# is idempotent (metafieldsSet overwrites by key).
 [[webhooks.subscriptions]]
-topics = [ "orders/paid" ]
+topics = [ "orders/create", "orders/paid" ]
 uri = "/webhooks/orders/paid"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_customers,read_inventory,read_locations,read_orders,read_payment_terms,read_products,read_publications,read_shipping,write_customers,write_inventory,write_orders,write_products,write_publications"
+scopes = "read_locations,read_payment_terms,read_shipping,write_customers,write_inventory,write_orders,write_products,write_publications"
 
 [auth]
 redirect_urls = [

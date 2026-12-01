@@ -6,7 +6,7 @@ type = "ui_extension"
 name = "t:name"
 uid = "5e88d1b2-8412-876a-0713-0bb887c6595a9f19db6a"
 handle = "pos-funding"
-description = "A preact POS UI extension"
+description = "Apply funding to cart (choose source + enter approval #)"
 
 # module: file that contains your extension’s source code
 # target: location where your extension appears in POS

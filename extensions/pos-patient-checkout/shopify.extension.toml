@@ -1,0 +1,16 @@
+api_version = "2026-10"
+
+[[extensions]]
+type = "ui_extension"
+name = "t:name"
+uid = "c3580b5d-2d6b-4812-bd64-fb96600d4702"
+handle = "pos-patient-checkout"
+description = "Gate-first checkout tile — forces staff to decide funding vs cash sale before payment"
+
+[[extensions.targeting]]
+module = "./src/Tile.jsx"
+target = "pos.home.tile.render"
+
+[[extensions.targeting]]
+module = "./src/Modal.jsx"
+target = "pos.home.modal.render"
