@@ -69,7 +69,7 @@ async function getAccessToken() {
     console.log(`    subtotal=$${o.subtotalPriceSet?.shopMoney?.amount}  total=$${o.totalPriceSet?.shopMoney?.amount}`);
     console.log(`    id=${o.id}`);
     const attrs = o.customAttributes || [];
-    const fundAttrs = attrs.filter((a) => /^funding/.test(a.key));
+    const fundAttrs = attrs.filter((a) => /^_?funding|^_?pos_|^_?created_by/.test(a.key));
     console.log(`    cart funding attrs: ${fundAttrs.length === 0 ? "(none)" : ""}`);
     for (const a of fundAttrs) console.log(`      • ${a.key} = ${a.value}`);
     const mfs = o.metafields?.nodes || [];

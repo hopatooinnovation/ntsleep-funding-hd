@@ -93,17 +93,18 @@ async function run() {
     const page = d.orders;
     for (const o of page.nodes) {
       const attrs = Object.fromEntries((o.customAttributes || []).map((a) => [a.key, a.value]));
-      const fundingTotal = Number(attrs.funding_total || 0);
+      const pick = (k) => attrs[`_${k}`] ?? attrs[k]; // new _-prefixed first, fall back to old
+      const fundingTotal = Number(pick("funding_total") || 0);
       if (!fundingTotal) { skipped++; continue; }
       const subtotal = Number(o.subtotalPriceSet?.shopMoney?.amount || 0);
       const patientBalance = Math.max(0, subtotal - fundingTotal);
 
       const metafields = [
-        { ownerId: o.id, namespace: "custom", key: "funding_programs",         type: "single_line_text_field", value: String(attrs.funding_programs || "") },
+        { ownerId: o.id, namespace: "custom", key: "funding_programs",         type: "single_line_text_field", value: String(pick("funding_programs") || "") },
         { ownerId: o.id, namespace: "custom", key: "funding_total",            type: "number_decimal",         value: fundingTotal.toFixed(2) },
-        { ownerId: o.id, namespace: "custom", key: "funding_approval_numbers", type: "single_line_text_field", value: String(attrs.funding_approval_numbers || "") },
+        { ownerId: o.id, namespace: "custom", key: "funding_approval_numbers", type: "single_line_text_field", value: String(pick("funding_approval_numbers") || "") },
         { ownerId: o.id, namespace: "custom", key: "patient_balance",          type: "number_decimal",         value: patientBalance.toFixed(2) },
-      ];
+      ].filter((m) => m.value !== "" && m.value != null);
 
       try {
         const w = await gql(token, `

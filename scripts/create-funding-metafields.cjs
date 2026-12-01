@@ -46,6 +46,24 @@ const DEFINITIONS = [
     ownerType: "ORDER",
     pin: true,
   },
+  {
+    namespace: "custom",
+    key: "cost_invoice_url",
+    name: "Cost Invoice (CPAP Corner)",
+    description: "Signed URL to the branded cost-basis invoice (vendor cost + HST). Click to open — opens in a new tab.",
+    type: "url",
+    ownerType: "ORDER",
+    pin: true,
+  },
+  {
+    namespace: "custom",
+    key: "checkout_decision",
+    name: "Checkout decision",
+    description: "Which Patient Checkout branch the staff member chose at POS: funded (funding applied), cash_sale (no funding needed, decided explicitly), or empty (bypassed the gate — see needs-funding-review tag).",
+    type: "single_line_text_field",
+    ownerType: "ORDER",
+    pin: true,
+  },
 ];
 
 async function gql(token, query, variables = {}) {
